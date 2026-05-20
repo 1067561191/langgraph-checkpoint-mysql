@@ -16,8 +16,32 @@ Implementation of LangGraph CheckpointSaver that uses MySQL.
 - To use synchronous `PyMySQLSaver`, install `langgraph-checkpoint-mysql[pymysql]`.
 - To use asynchronous `AIOMySQLSaver`, install `langgraph-checkpoint-mysql[aiomysql]`.
 - To use asynchronous `AsyncMySaver`, install `langgraph-checkpoint-mysql[asyncmy]`.
+- To use MySQL 5.6-compatible checkpoint savers, import `PyMySQL56Saver`,
+  `AIOMySQL56Saver`, or `AsyncMy56Saver` from the matching `*56` module.
+- To use MySQL 5.6-compatible stores, import `PyMySQL56Store`,
+  `AIOMySQL56Store`, or `AsyncMy56Store`.
 
 There is currently no support for other drivers.
+
+## Packaging
+
+Build wheel and source distributions:
+
+```bash
+uv build
+```
+
+Install the built wheel in another project:
+
+```bash
+pip install path/to/langgraph_checkpoint_mysql-3.0.0-py3-none-any.whl
+```
+
+For local development against this repository from another project:
+
+```bash
+pip install -e path/to/langgraph-checkpoint-mysql[pymysql]
+```
 
 ## Usage
 
@@ -114,4 +138,38 @@ async with AIOMySQLSaver.from_conn_string(DB_URI) as checkpointer:
 
     # list checkpoints
     [c async for c in checkpointer.alist(read_config)]
+```
+
+### MySQL 5.6
+
+MySQL 5.6 does not support the JSON column type or the JSON query functions used by
+the default implementations. Use the dedicated 5.6 classes instead:
+
+```python
+from langgraph.checkpoint.mysql.pymysql56 import PyMySQL56Saver
+from langgraph.store.mysql import PyMySQL56Store
+
+with PyMySQL56Saver.from_conn_string(DB_URI) as checkpointer:
+    checkpointer.setup()
+
+with PyMySQL56Store.from_conn_string(DB_URI) as store:
+    store.setup()
+```
+
+The 5.6 classes can also be constructed with SQLAlchemy sessions created from
+`sessionmaker` or `async_sessionmaker`, so applications can reuse their existing
+SQLAlchemy engine pools:
+
+```python
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from langgraph.checkpoint.mysql.pymysql56 import PyMySQL56Saver
+
+engine = create_engine("mysql+pymysql://user:password@localhost/db")
+SessionLocal = sessionmaker(bind=engine)
+
+with SessionLocal() as session:
+    checkpointer = PyMySQL56Saver(session)
+    checkpointer.setup()
 ```
